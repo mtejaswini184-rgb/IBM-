@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crystal Wrench - early-warning companion to the 80% service rule</title>
+<style>
+  :root {
+    --bg: #0b1220; --panel: #121c30; --panel2: #18253d; --line: #26364f;
+    --text: #e8eefb; --muted: #93a4c3; --teal: #2dd4bf; --amber: #fbbf24;
+    --red: #f87171; --green: #4ade80; --blue: #60a5fa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--text);
+         background: radial-gradient(1200px 600px at 10% -10%, #17315a 0%, var(--bg) 60%); line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
+  header h1 { margin: 0; font-size: 2.1rem; letter-spacing: .3px; }
+  header h1 span { color: var(--teal); }
+  header p { color: var(--muted); margin: 6px 0 0; max-width: 780px; }
+  .chip { display: inline-block; font-size: .75rem; padding: 3px 10px; border-radius: 999px;
+          border: 1px solid var(--line); color: var(--muted); margin: 10px 8px 0 0; }
+  section { margin-top: 34px; }
+  h2 { font-size: 1.25rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: .95rem; }
+  .grid { display: grid; gap: 14px; }
+  .g4 { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .card .label { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; }
+  .card .big { font-size: 2.3rem; font-weight: 700; margin: 4px 0; }
+  .card .note { color: var(--muted); font-size: .88rem; }
+  .teal { color: var(--teal); } .amber { color: var(--amber); } .red { color: var(--red); }
+  .green { color: var(--green); } .blue { color: var(--blue); }
+  .honest { background: #1d2a1f; border: 1px solid #2f5a3a; border-radius: 14px; padding: 14px 18px; margin-top: 16px; }
+  .warn { background: #2a2417; border: 1px solid #6b5520; border-radius: 14px; padding: 16px 20px; }
+  .warn li, .honest li { margin: 6px 0; }
+  .bars .row { display: grid; grid-template-columns: 210px 1fr 90px; gap: 10px; align-items: center; margin: 9px 0; }
+  .track { background: var(--panel2); border-radius: 8px; height: 22px; overflow: hidden; }
+  .fill { height: 100%; border-radius: 8px; transition: width .7s ease; width: 0; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 12px; }
+  button, input { font: inherit; }
+  .btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+         padding: 6px 14px; cursor: pointer; }
+  .btn:hover { border-color: var(--teal); }
+  .btn.on { background: var(--teal); color: #05241f; border-color: var(--teal); font-weight: 600; }
+  input[type=search] { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+                       border-radius: 8px; padding: 6px 12px; min-width: 190px; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 12px; overflow: hidden; }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); font-size: .92rem; }
+  th { color: var(--muted); font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; }
+  tr.car { cursor: pointer; } tr.car:hover td { background: var(--panel2); }
+  tr.detail td { background: #0f1829; }
+  .meter { display: inline-block; width: 90px; height: 10px; background: var(--panel2); border-radius: 6px;
+           vertical-align: middle; margin-right: 8px; overflow: hidden; }
+  .meter i { display: block; height: 100%; border-radius: 6px; }
+  .badge { font-size: .72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+  .b-flag { background: #3a1d22; color: var(--red); } .b-no { background: #1b2a3f; color: var(--muted); }
+  .b-yes { background: #3a2f12; color: var(--amber); } .b-ok { background: #16301f; color: var(--green); }
+  .b-bad { background: #3a1d22; color: var(--red); } .b-gap { background: #2a2417; color: var(--amber); }
+  .formula { font-family: Consolas, monospace; background: var(--panel2); border-radius: 10px; padding: 12px 16px; }
+  svg text { fill: var(--muted); font-size: 11px; }
+  .small { font-size: .85rem; color: var(--muted); }
+  footer { margin-top: 40px; color: var(--muted); font-size: .82rem; }
+  @media (max-width: 640px) { .bars .row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Crystal <span>Wrench</span></h1>
+  <p>An early-warning companion to KM-W&auml;chter's 80% service rule. The rule tells you which cars are
+     nearly worn. Crystal Wrench helps you decide which of the <em>other</em> cars to look at first.
+     It adds to the rule. It does not replace it.</p>
+  <span class="chip">Fictional company: Vossberg Mobility</span>
+  <span class="chip" id="ruleChip">Rule: loading...</span>
+  <span class="chip">Real code: km_wachter.needs_service</span>
+</header>
+
+<section id="headline">
+  <h2>1. The result at a glance</h2>
+  <p class="sub">All numbers below are computed live from <code>fleet_history.csv</code>, not typed in.</p>
+  <div class="grid g4" id="cards"></div>
+  <div class="card bars" style="margin-top:14px">
+    <div class="label">Breakdown rate among the cars the 80% rule has NOT flagged</div>
+    <div id="bars"></div>
+    <div class="note small">Each bar shows how many cars in that group later broke down.</div>
+  </div>
+  <div class="honest">
+    <strong class="green">What this does and does not show</strong>
+    <ul id="honest"></ul>
+  </div>
+</section>
+
+<section id="watch">
+  <h2>2. The watchlist: high-risk cars the rule has not flagged</h2>
+  <p class="sub">These cars are below the 80% line today, but their distance since service and workload
+     look like cars that later broke down. Click a row to see why it scored what it did.</p>
+  <div class="toolbar">
+    <span class="small">Show top</span>
+    <span id="topButtons"></span>
+    <span class="small" id="watchStats"></span>
+  </div>
+  <table>
+    <thead><tr><th>#</th><th>Car</th><th>Risk score</th><th>km since service</th><th>km / day</th>
+      <th>Load</th><th>Later broke down</th></tr></thead>
+    <tbody id="watchBody"></tbody>
+  </table>
+  <div class="card" style="margin-top:14px">
+    <div class="label">The safest end of the list</div>
+    <div class="big green" id="safeBig"></div>
+    <div class="note" id="safeNote"></div>
+  </div>
+</section>
+
+<section id="dash">
+  <h2>3. Dashboard: the 80% rule next to the risk ranking</h2>
+  <p class="sub">Every car in the history, ranked by risk. The "80% rule" column comes from the real
+     <code>needs_service</code> function. Click a row for the score breakdown.</p>
+  <div class="toolbar">
+    <button class="btn on" data-f="all">All cars</button>
+    <button class="btn" data-f="flagged">Flagged by the 80% rule</button>
+    <button class="btn" data-f="unflagged">Not flagged</button>
+    <button class="btn" data-f="issues">Data issues</button>
+    <input type="search" id="search" placeholder="Search car id, e.g. VOS-1822">
+    <span class="small" id="rankCount"></span>
+  </div>
+  <table>
+    <thead><tr><th>Rank</th><th>Car</th><th>Risk score</th><th>80% rule</th><th>Later broke down</th><th></th></tr></thead>
+    <tbody id="rankBody"></tbody>
+  </table>
+</section>
+
+<section id="how">
+  <h2>4. How the risk score works</h2>
+  <p class="sub">No machine learning. It is a short, readable sum you can check by hand.</p>
+  <div class="formula" id="formula"></div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <div class="label">Distance since last service: up to <span id="dMax"></span> points</div>
+      <svg id="curve" viewBox="0 0 600 230" width="100%" role="img"
+           aria-label="Chart of distance points against km since service"></svg>
+      <div class="note small" id="curveNote"></div>
+    </div>
+    <div class="card">
+      <div class="label">Workload: up to <span id="wMax"></span> points</div>
+      <p style="margin:8px 0 0">Average of two things, each scaled from the quietest to the busiest car in the data:</p>
+      <ul>
+        <li><strong>km per day</strong>: how much the car is driven</li>
+        <li><strong>load factor</strong>: how hard it is worked</li>
+      </ul>
+      <p class="small" id="corrNote"></p>
+    </div>
+  </div>
+  <h3 style="margin:18px 0 6px">Which columns separate the cars that broke down?</h3>
+  <p class="small" style="margin-top:0">AUC is the chance that a random car that broke down scores higher on
+     that column than a random car that did not. <strong>0.50 is a coin flip.</strong></p>
+  <table>
+    <thead><tr><th>Column</th><th>Average, broke down</th><th>Average, did not</th><th>AUC</th><th>Used in score?</th></tr></thead>
+    <tbody id="factorBody"></tbody>
+  </table>
+  <p class="small">Total mileage and age look like obvious causes, but in this data they separate the two
+     groups no better than chance, so they get zero points.</p>
+</section>
+
+<section id="limits">
+  <h2>5. Limitations: please read before trusting any number here</h2>
+  <div class="warn">
+    <ul id="limitList"></ul>
+  </div>
+</section>
+
+<footer>Crystal Wrench, built on KM-W&auml;chter. Fictional company and data, for teaching.
+  The 80% service rule and 15,000 km interval are read from <code>settings.cfg</code> and are not changed by this page.</footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const pct = (x) => Math.round(x * 100) + "%";
+const km = (x) => Math.round(x).toLocaleString("en-US");
+let D = null, filter = "all", topN = 10, open = new Set();
+
+fetch("/api/data").then((r) => r.json()).then((d) => { D = d; render(); })
+  .catch(() => { document.body.insertAdjacentHTML("afterbegin",
+    "<p style='padding:20px;color:#f87171'>Could not load /api/data. Is the server running?</p>"); });
+
+function render() {
+  $("ruleChip").textContent = `Rule: flag at ${D.rule.warn_percent}% of ${km(D.rule.interval_km)} km = ${km(D.rule.flag_at_km)} km`;
+  renderCards(); renderBars(); renderHonest(); renderTopButtons(); renderWatch(); renderSafe();
+  renderRank(); renderModel(); renderFactors(); renderLimits();
+  document.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => {
+    filter = b.dataset.f;
+    document.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("on", x === b));
+    renderRank();
+  }));
+  $("search").addEventListener("input", renderRank);
+}
+
+function renderCards() {
+  const c = D.comparison, w = D.watchlist;
+  const mult = (w.top_rate / w.base_rate).toFixed(0);
+  $("cards").innerHTML = `
+    <div class="card"><div class="label">80% rule flags</div>
+      <div class="big red">${c.rule_flagged} cars</div>
+      <div class="note">${c.rule_caught} of the ${c.breakdowns} breakdowns were among them.</div></div>
+    <div class="card"><div class="label">Not flagged by the rule</div>
+      <div class="big blue">${w.unflagged} cars</div>
+      <div class="note">${w.unflagged_breakdowns} of them still broke down (${pct(w.base_rate)} baseline).</div></div>
+    <div class="card"><div class="label">Watchlist: top ${w.top_n} by risk</div>
+      <div class="big amber">${w.top_hits} in ${w.top_n} broke down</div>
+      <div class="note">${pct(w.top_rate)} against the ${pct(w.base_rate)} baseline: about ${mult} times as often.</div></div>
+    <div class="card"><div class="label">Lowest-risk ${w.safe_n} not flagged</div>
+      <div class="big green">${w.safe_hits} broke down</div>
+      <div class="note">None of the ${w.safe_n} safest-looking unflagged cars broke down.</div></div>`;
+}
+
+function renderBars() {
+  const w = D.watchlist;
+  const rows = [
+    [`All ${w.unflagged} unflagged cars`, w.base_rate, "var(--blue)", `${w.unflagged_breakdowns} of ${w.unflagged}`],
+    [`Watchlist: top ${w.top_n} by risk`, w.top_rate, "var(--amber)", `${w.top_hits} of ${w.top_n}`],
+    [`Lowest-risk ${w.safe_n}`, w.safe_hits / w.safe_n, "var(--green)", `${w.safe_hits} of ${w.safe_n}`],
+  ];
+  $("bars").innerHTML = rows.map((r) => `<div class="row"><div>${esc(r[0])}</div>
+    <div class="track"><div class="fill" data-w="${Math.max(r[1] * 100, r[1] > 0 ? 2 : 0)}" style="background:${r[2]}"></div></div>
+    <div><strong>${pct(r[1])}</strong> <span class="small">${esc(r[3])}</span></div></div>`).join("");
+  requestAnimationFrame(() => document.querySelectorAll(".fill").forEach((f) => { f.style.width = f.dataset.w + "%"; }));
+}
+
+function renderHonest() {
+  const c = D.comparison;
+  $("honest").innerHTML = `
+    <li><strong>It does not beat the 80% rule.</strong> With the same number of cars flagged (${c.rule_flagged}), the rule
+        catches ${c.rule_caught} of ${c.breakdowns} breakdowns and the risk score's top ${c.score_flagged} catches ${c.score_caught}. Same result.</li>
+    <li>The rule misses ${c.missed_by_rule} breakdowns, and the risk score does not catch those either.
+        It ranks them between #${c.missed_rank_best} and #${c.missed_rank_worst} of ${c.cars}, so the watchlist will not find them all.</li>
+    <li><strong>What it adds:</strong> among cars the rule leaves alone, it separates a riskier group from a safer one,
+        so a team with limited time knows where to look first.</li>
+    <li>Treat these figures as a promising hint from a small, in-sample test. See the limitations section.</li>`;
+}
+
+function renderTopButtons() {
+  $("topButtons").innerHTML = [5, 10, 15, 20].map((n) =>
+    `<button class="btn ${n === topN ? "on" : ""}" data-n="${n}">${n}</button>`).join(" ");
+  document.querySelectorAll("[data-n]").forEach((b) => b.addEventListener("click", () => {
+    topN = Number(b.dataset.n); renderTopButtons(); renderWatch();
+  }));
+}
+
+function meter(value, max, color) {
+  return `<span class="meter"><i style="width:${Math.min(value / max, 1) * 100}%;background:${color}"></i></span>`;
+}
+function riskColor(r) { return r >= 60 ? "var(--red)" : r >= 35 ? "var(--amber)" : "var(--green)"; }
+function broke(c) { return c.broke_down ? '<span class="badge b-yes">yes</span>' : '<span class="badge b-no">no</span>'; }
+function issue(c) { return c.data_issue ? ' <span class="badge b-gap" title="impossible record">data issue</span>' : ""; }
+
+function detailRow(c, span) {
+  const why = c.km_since_service >= D.model.step_jump_km
+    ? `It is past ${km(D.model.step_jump_km)} km since service, where breakdowns jump in this data.`
+    : `It is ${km(c.km_since_service)} km since service.`;
+  return `<tr class="detail"><td colspan="${span}">
+    <div class="grid g2">
+      <div><div class="small">Distance points: ${c.distance_points.toFixed(1)} of ${D.model.distance_max}</div>
+        ${meter(c.distance_points, D.model.distance_max, "var(--teal)")}
+        <div class="small" style="margin-top:8px">Workload points: ${c.workload_points.toFixed(1)} of ${D.model.workload_max}</div>
+        ${meter(c.workload_points, D.model.workload_max, "var(--blue)")}</div>
+      <div class="small">${why} It drives ${Math.round(c.avg_daily_km)} km a day at a load of ${c.load_factor}.
+        Total ${c.risk.toFixed(1)} of 100. Odometer (${km(c.odometer_km)} km) and age (${c.age_years} years) add nothing.
+        ${c.data_issue ? "<br><strong class='amber'>Impossible record: more km since service than the odometer shows. Treat this score with care.</strong>" : ""}</div>
+    </div></td></tr>`;
+}
+
+function toggleRows(body, key, rows, span, cellsFn) {
+  body.innerHTML = rows.map((c, i) => `<tr class="car" data-id="${esc(c.car_id)}">${cellsFn(c, i)}</tr>` +
+    (open.has(key + c.car_id) ? detailRow(c, span) : "")).join("");
+  body.querySelectorAll("tr.car").forEach((tr) => tr.addEventListener("click", () => {
+    const k = key + tr.dataset.id;
+    open.has(k) ? open.delete(k) : open.add(k);
+    toggleRows(body, key, rows, span, cellsFn);
+  }));
+}
+
+function renderWatch() {
+  const un = D.cars.filter((c) => !c.rule_flag);
+  const top = un.slice(0, topN), hits = top.reduce((s, c) => s + c.broke_down, 0), w = D.watchlist;
+  $("watchStats").innerHTML = `Top ${topN}: <strong>${hits} broke down (${pct(hits / topN)})</strong> against a ${pct(w.base_rate)} baseline. Small numbers: treat as a hint.`;
+  toggleRows($("watchBody"), "w", top, 7, (c, i) => `<td>${i + 1}</td><td><strong>${esc(c.car_id)}</strong>${issue(c)}</td>
+    <td>${meter(c.risk, 100, riskColor(c.risk))}${c.risk.toFixed(1)}</td><td>${km(c.km_since_service)}</td>
+    <td>${Math.round(c.avg_daily_km)}</td><td>${c.load_factor}</td><td>${broke(c)}</td>`);
+}
+
+function renderSafe() {
+  const w = D.watchlist;
+  $("safeBig").textContent = `${w.safe_hits} of ${w.safe_n} broke down`;
+  $("safeNote").textContent = `These are the ${w.safe_n} lowest-scoring cars the rule has not flagged. A team short on time can look at them last. ` +
+    `With only ${w.unflagged_breakdowns} breakdowns among ${w.unflagged} cars, zero in thirty could partly be luck.`;
+}
+
+function renderRank() {
+  const q = $("search").value.trim().toLowerCase();
+  const rows = D.cars.map((c, i) => ({ ...c, rank: i + 1 })).filter((c) =>
+    (filter === "all" || (filter === "flagged" && c.rule_flag) || (filter === "unflagged" && !c.rule_flag) || (filter === "issues" && c.data_issue))
+    && c.car_id.toLowerCase().includes(q));
+  $("rankCount").textContent = `${rows.length} cars shown`;
+  toggleRows($("rankBody"), "r", rows, 6, (c) => `<td>${c.rank}</td><td><strong>${esc(c.car_id)}</strong>${issue(c)}</td>
+    <td>${meter(c.risk, 100, riskColor(c.risk))}${c.risk.toFixed(1)}</td>
+    <td>${c.rule_flag ? '<span class="badge b-flag">flagged</span>' : '<span class="badge b-no">not flagged</span>'}</td>
+    <td>${broke(c)}</td><td class="small">details</td>`);
+}
+
+function renderModel() {
+  const m = D.model;
+  $("dMax").textContent = m.distance_max; $("wMax").textContent = m.workload_max;
+  $("formula").innerHTML = `risk score (0 to 100) = <strong class="teal">distance points</strong> (0 to ${m.distance_max})
+    + <strong class="blue">workload points</strong> (0 to ${m.workload_max})<br>
+    <span class="small">Total mileage and age are not in the formula.</span>`;
+  $("corrNote").textContent = `These two move together (correlation ${m.workload_correlation.toFixed(2)}), so they count as one factor, not two.`;
+  const X = (k) => 40 + (k / 18000) * 540, Y = (p) => 200 - (p / m.distance_max) * 170;
+  const line = m.curve.map((p, i) => `${i && p[0] === m.step_jump_km ? "L" + X(p[0]) + "," + Y(m.curve[i - 1][1]) + " " : (i ? "L" : "M")}${X(p[0])},${Y(p[1])}`).join(" ");
+  const v = (k, label, color) => `<line x1="${X(k)}" y1="20" x2="${X(k)}" y2="200" stroke="${color}" stroke-dasharray="4 4"/>
+    <text x="${X(k)}" y="14" text-anchor="middle" style="fill:${color}">${label}</text>`;
+  $("curve").innerHTML = `<line x1="40" y1="200" x2="590" y2="200" stroke="#26364f"/>
+    <path d="${line}" fill="none" stroke="var(--teal)" stroke-width="3"/>
+    ${v(m.step_start_km, "9,000", "#93a4c3")}${v(m.step_jump_km, "12,000 = 80% rule", "#f87171")}${v(m.step_end_km, "15,000", "#93a4c3")}
+    <text x="315" y="224" text-anchor="middle">km since last service</text>`;
+  $("curveNote").textContent = `Risk rises slowly, then faster after ${km(m.step_start_km)} km, then jumps at ${km(m.step_jump_km)} km: ` +
+    `where this data shows ${pct(m.jump_band_rate)} of the ${m.jump_band_cars} cars between ${km(m.step_jump_km)} and ${km(m.step_end_km)} km breaking down. ` +
+    `That is the same point the 80% rule uses. The cut-offs were chosen after looking at this data.`;
+}
+
+function renderFactors() {
+  const nice = { odometer_km: "Total mileage (odometer)", km_since_service: "km since last service",
+    avg_daily_km: "km per day", load_factor: "Load factor", age_years: "Age (years)" };
+  $("factorBody").innerHTML = D.factors.map((t) => `<tr><td>${esc(nice[t.factor] || t.factor)}</td>
+    <td>${t.mean_broke >= 1000 ? km(t.mean_broke) : t.mean_broke.toFixed(2)}</td>
+    <td>${t.mean_ok >= 1000 ? km(t.mean_ok) : t.mean_ok.toFixed(2)}</td><td>${t.auc.toFixed(2)}</td>
+    <td>${t.useful ? '<span class="badge b-ok">yes: separates the groups</span>' : '<span class="badge b-no">no: coin flip</span>'}</td></tr>`).join("");
+}
+
+function renderLimits() {
+  const l = D.limits;
+  $("limitList").innerHTML = `
+    <li><strong>Very small dataset.</strong> Only ${l.cars} cars and ${l.breakdowns} breakdowns. One or two cars can swing a percentage a lot.
+        "3 in 10" is three cars.</li>
+    <li><strong>Tested on the data it was designed on (in-sample).</strong> The cut-offs (9,000 and 12,000 km) and the 70/30 weights were
+        chosen after looking at these same cars. On new cars the results will probably be weaker. No separate test set exists.</li>
+    <li><strong>${l.impossible.length} impossible records.</strong> ${esc(l.impossible.join(", "))} show more km since service than the odometer.
+        They are still scored, and marked "data issue" in the tables.</li>
+    <li><strong>Few very overdue cars.</strong> Only ${l.over_interval} cars are over ${km(D.rule.interval_km)} km since service: too few to say anything about them.</li>
+    <li><strong>Pattern, not proof.</strong> The score finds what went with breakdowns in this file. It does not show what caused them.</li>
+    <li><strong>Not ready for the live fleet.</strong> The live fleet records have no km-per-day or load-factor fields, which the score needs.</li>
+    <li>The company and data are fictional and made for teaching.</li>`;
+}
+</script>
+</body>
+</html>

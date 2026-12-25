@@ -131,6 +131,7 @@ def compare_with_rule(scored: list[dict]) -> dict:
     rule_caught = sum(c["broke_down"] for c in flagged)
     score_caught = sum(c["broke_down"] for c in top)
     missed_by_rule = [c for c in scored if c["broke_down"] and not c["rule_flag"]]
+    missed_ranks = [i for i, c in enumerate(scored, 1) if c["broke_down"] and not c["rule_flag"]]
     quarter = len(scored) // 4
     return {
         "cars": len(scored),
@@ -141,12 +142,38 @@ def compare_with_rule(scored: list[dict]) -> dict:
         "score_flagged": len(top),
         "score_caught": score_caught,
         "missed_by_rule": len(missed_by_rule),
+        "missed_rank_best": min(missed_ranks),
+        "missed_rank_worst": max(missed_ranks),
         "missed_but_in_score_top": sum(1 for c in missed_by_rule if c in top),
         "top_quarter_rate": sum(c["broke_down"] for c in scored[:quarter]) / quarter,
         "bottom_quarter_rate": sum(c["broke_down"] for c in scored[-quarter:]) / quarter,
         "score_auc": _auc([c["risk"] for c in scored if c["broke_down"]],
                           [c["risk"] for c in scored if not c["broke_down"]]),
     }
+
+
+def watchlist_summary(scored: list[dict], top_n: int = 10, safe_n: int = 30) -> dict:
+    """Among cars the 80% rule has NOT flagged: how do the riskiest and the safest groups fare?"""
+    unflagged = [c for c in scored if not c["rule_flag"]]
+    breakdowns = sum(c["broke_down"] for c in unflagged)
+    top = unflagged[:top_n]
+    safe = unflagged[-safe_n:]
+    top_hits = sum(c["broke_down"] for c in top)
+    return {
+        "unflagged": len(unflagged),
+        "unflagged_breakdowns": breakdowns,
+        "base_rate": breakdowns / len(unflagged),
+        "top_n": len(top),
+        "top_hits": top_hits,
+        "top_rate": top_hits / len(top),
+        "safe_n": len(safe),
+        "safe_hits": sum(c["broke_down"] for c in safe),
+    }
+
+
+def distance_curve(step_km: int = 500, max_km: int = 18000) -> list[list[float]]:
+    """Points of the distance-since-service curve, for drawing it."""
+    return [[km, distance_points(km)] for km in range(0, max_km + 1, step_km)]
 
 
 def main() -> None:
