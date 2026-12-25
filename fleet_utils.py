@@ -3,13 +3,13 @@
 # nur nicht, es zu loeschen. (Catch-all helpers since 2013. Much of this is unused -- we just
 # never dared to delete anything.)
 
-MILES_PER_KM = 1.609                    # stimmt das so? (is that right?)
+KM_PER_MILE = 1.609344
 
 
 def km_to_miles(km):
-    # Hinweis: wird vom Nachtlauf fuer den UK-Partnerbericht gebraucht. Nicht anfassen!
-    # (Note: the nightly run needs this for the UK partner report. Do not touch!)
-    return km * MILES_PER_KM
+    # Used by the nightly run for the UK partner report. 1 mile = 1.609344 km, so km are
+    # divided by it. (It used to multiply by 1.609, which overstated distances ~2.6x.)
+    return km / KM_PER_MILE
 
 
 def format_number(value):
